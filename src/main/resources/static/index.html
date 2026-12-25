@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Multi-Floor Elevator Controller — College Building Simulation</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230f172a'/%3E%3Crect x='7' y='5' width='7' height='22' rx='2' fill='rgba(255,255,255,0.18)'/%3E%3Crect x='18' y='5' width='7' height='22' rx='2' fill='rgba(255,255,255,0.18)'/%3E%3Crect x='8' y='18' width='5' height='8' rx='1' fill='%2360a5fa'/%3E%3Crect x='19' y='6' width='5' height='8' rx='1' fill='%232dd4bf'/%3E%3C/svg%3E">
+    <meta name="description" content="Interactive 5-floor dual-elevator management and simulation dashboard powered by Java Spring Boot REST APIs.">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="app-shell">
+        <header class="top-header">
+            <div class="brand">
+                <div class="brand-mark" aria-hidden="true">
+                    <span class="mark-shaft mark-a"></span>
+                    <span class="mark-shaft mark-b"></span>
+                </div>
+                <div>
+                    <h1>Multi-Floor Elevator Controller</h1>
+                    <p class="subtitle">5-floor college building simulation with smart dual-shaft dispatch</p>
+                </div>
+            </div>
+
+            <div class="header-controls">
+                <div class="connection-badge" id="connection-status" title="Backend connection status">
+                    <span class="status-dot"></span>
+                    <span id="connection-text">Connecting...</span>
+                </div>
+
+                <div class="sim-toolbar" role="toolbar" aria-label="Simulation controls">
+                    <span class="tick-counter" id="tick-counter" title="Simulation ticks elapsed">Tick 0</span>
+
+                    <select id="speed-select" class="speed-select" aria-label="Simulation speed">
+                        <option value="2000">Slow (2.0s)</option>
+                        <option value="1200" selected>Normal (1.2s)</option>
+                        <option value="650">Fast (0.65s)</option>
+                    </select>
+
+                    <button type="button" id="btn-autorun" class="btn btn-primary">
+                        <span class="btn-icon" id="autorun-icon" aria-hidden="true">▶</span>
+                        <span id="autorun-label">Auto-Run</span>
+                    </button>
+
+                    <button type="button" id="btn-step" class="btn btn-secondary" title="Advance simulation by 1 tick">
+                        Step +1
+                    </button>
+
+                    <button type="button" id="btn-reset" class="btn btn-ghost" title="Reset building simulation">
+                        Reset
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <main class="workspace-grid">
+            <!-- Left Panel: Building Shaft Visualization & Floor Controls -->
+            <section class="panel building-panel" aria-label="College building elevator shafts">
+                <div class="panel-header">
+                    <div>
+                        <h2>Building Shaft View</h2>
+                        <p class="panel-meta">Press floor call buttons to dispatch the most suitable elevator</p>
+                    </div>
+                    <div class="waiting-picker">
+                        <label for="request-passengers">Waiting:</label>
+                        <div class="stepper">
+                            <button type="button" id="req-pax-dec" aria-label="Decrease waiting passengers">−</button>
+                            <input type="number" id="request-passengers" min="1" max="12" value="1" readonly aria-label="Number of waiting passengers">
+                            <button type="button" id="req-pax-inc" aria-label="Increase waiting passengers">+</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="building-stage">
+                    <!-- Column labels -->
+                    <div class="stage-labels">
+                        <div class="label-floor">Floor</div>
+                        <div class="label-calls">Hall Call</div>
+                        <div class="label-shaft shaft-label-a">
+                            <span class="shaft-swatch swatch-a"></span>
+                            Elevator A
+                        </div>
+                        <div class="label-shaft shaft-label-b">
+                            <span class="shaft-swatch swatch-b"></span>
+                            Elevator B
+                        </div>
+                    </div>
+
+                    <div class="building-grid">
+                        <!-- Floor Rows (5 down to 1) populated cleanly in HTML for crisp layout -->
+                        <div class="floor-rows" id="floor-rows">
+                            <!-- Floor 5 -->
+                            <div class="floor-row" data-floor="5">
+                                <div class="floor-info">
+                                    <span class="floor-num">5</span>
+                                    <span class="floor-name">Research Labs</span>
+                                </div>
+                                <div class="floor-calls">
+                                    <button type="button" class="call-btn" data-floor="5" data-direction="DOWN" id="call-5-DOWN" aria-label="Call elevator down from Floor 5">
+                                        <span aria-hidden="true">↓</span> Down
+                                    </button>
+                                </div>
+                                <div class="shaft-cell" data-shaft="A" data-floor="5"></div>
+                                <div class="shaft-cell" data-shaft="B" data-floor="5"></div>
+                            </div>
+
+                            <!-- Floor 4 -->
+                            <div class="floor-row" data-floor="4">
+                                <div class="floor-info">
+                                    <span class="floor-num">4</span>
+                                    <span class="floor-name">Computer Labs</span>
+                                </div>
+                                <div class="floor-calls">
+                                    <button type="button" class="call-btn" data-floor="4" data-direction="UP" id="call-4-UP" aria-label="Call elevator up from Floor 4">
+                                        <span aria-hidden="true">↑</span> Up
+                                    </button>
+                                    <button type="button" class="call-btn" data-floor="4" data-direction="DOWN" id="call-4-DOWN" aria-label="Call elevator down from Floor 4">
+                                        <span aria-hidden="true">↓</span> Down
+                                    </button>
+                                </div>
+                                <div class="shaft-cell" data-shaft="A" data-floor="4"></div>
+                                <div class="shaft-cell" data-shaft="B" data-floor="4"></div>
+                            </div>
+
+                            <!-- Floor 3 -->
+                            <div class="floor-row" data-floor="3">
+                                <div class="floor-info">
+                                    <span class="floor-num">3</span>
+                                    <span class="floor-name">Lecture Halls</span>
+                                </div>
+                                <div class="floor-calls">
+                                    <button type="button" class="call-btn" data-floor="3" data-direction="UP" id="call-3-UP" aria-label="Call elevator up from Floor 3">
+                                        <span aria-hidden="true">↑</span> Up
+                                    </button>
+                                    <button type="button" class="call-btn" data-floor="3" data-direction="DOWN" id="call-3-DOWN" aria-label="Call elevator down from Floor 3">
+                                        <span aria-hidden="true">↓</span> Down
+                                    </button>
+                                </div>
+                                <div class="shaft-cell" data-shaft="A" data-floor="3"></div>
+                                <div class="shaft-cell" data-shaft="B" data-floor="3"></div>
+                            </div>
+
+                            <!-- Floor 2 -->
+                            <div class="floor-row" data-floor="2">
+                                <div class="floor-info">
+                                    <span class="floor-num">2</span>
+                                    <span class="floor-name">Library &amp; Admin</span>
+                                </div>
+                                <div class="floor-calls">
+                                    <button type="button" class="call-btn" data-floor="2" data-direction="UP" id="call-2-UP" aria-label="Call elevator up from Floor 2">
+                                        <span aria-hidden="true">↑</span> Up
+                                    </button>
+                                    <button type="button" class="call-btn" data-floor="2" data-direction="DOWN" id="call-2-DOWN" aria-label="Call elevator down from Floor 2">
+                                        <span aria-hidden="true">↓</span> Down
+                                    </button>
+                                </div>
+                                <div class="shaft-cell" data-shaft="A" data-floor="2"></div>
+                                <div class="shaft-cell" data-shaft="B" data-floor="2"></div>
+                            </div>
+
+                            <!-- Floor 1 -->
+                            <div class="floor-row" data-floor="1">
+                                <div class="floor-info">
+                                    <span class="floor-num">1</span>
+                                    <span class="floor-name">Main Lobby</span>
+                                </div>
+                                <div class="floor-calls">
+                                    <button type="button" class="call-btn" data-floor="1" data-direction="UP" id="call-1-UP" aria-label="Call elevator up from Floor 1">
+                                        <span aria-hidden="true">↑</span> Up
+                                    </button>
+                                </div>
+                                <div class="shaft-cell" data-shaft="A" data-floor="1"></div>
+                                <div class="shaft-cell" data-shaft="B" data-floor="1"></div>
+                            </div>
+                        </div>
+
+                        <!-- Animated Elevator Cars Overlay -->
+                        <div class="shaft-overlay" aria-hidden="false">
+                            <div class="shaft-track track-a">
+                                <div class="cable-line"></div>
+                                <div class="elevator-car car-a" id="car-A" data-elevator="A" role="status" aria-label="Elevator A at Floor 1">
+                                    <div class="car-header">
+                                        <span class="car-id">A</span>
+                                        <span class="car-dir" id="car-dir-A">—</span>
+                                    </div>
+                                    <div class="car-cabin">
+                                        <div class="cabin-interior">
+                                            <span class="cabin-pax" id="car-pax-A">0/8</span>
+                                        </div>
+                                        <div class="door-panel door-left"></div>
+                                        <div class="door-panel door-right"></div>
+                                    </div>
+                                    <div class="car-footer" id="car-door-A">CLOSED</div>
+                                </div>
+                            </div>
+
+                            <div class="shaft-track track-b">
+                                <div class="cable-line"></div>
+                                <div class="elevator-car car-b" id="car-B" data-elevator="B" role="status" aria-label="Elevator B at Floor 5">
+                                    <div class="car-header">
+                                        <span class="car-id">B</span>
+                                        <span class="car-dir" id="car-dir-B">—</span>
+                                    </div>
+                                    <div class="car-cabin">
+                                        <div class="cabin-interior">
+                                            <span class="cabin-pax" id="car-pax-B">0/8</span>
+                                        </div>
+                                        <div class="door-panel door-left"></div>
+                                        <div class="door-panel door-right"></div>
+                                    </div>
+                                    <div class="car-footer" id="car-door-B">CLOSED</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="legend-bar">
+                        <span class="legend-item"><span class="legend-dot dot-stop-a"></span>Queued stop (A)</span>
+                        <span class="legend-item"><span class="legend-dot dot-stop-b"></span>Queued stop (B)</span>
+                        <span class="legend-item"><span class="legend-dot dot-open"></span>Doors open</span>
+                        <span class="legend-item"><span class="legend-dot dot-full"></span>At max capacity</span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Right Column: Status Dashboard, Cabin Controls, Queue, Activity Log -->
+            <div class="side-column">
+                <!-- Live Elevator Status Cards -->
+                <section class="cards-row" aria-label="Elevator status dashboard">
+                    <article class="status-card card-a" id="status-card-A">
+                        <div class="status-card-head">
+                            <div class="card-title-group">
+                                <span class="elevator-monogram mono-a">A</span>
+                                <h3>Elevator A</h3>
+                            </div>
+                            <span class="state-badge badge-available" id="badge-A">AVAILABLE</span>
+                        </div>
+
+                        <div class="metrics-grid">
+                            <div class="metric">
+                                <span class="metric-label">Floor</span>
+                                <span class="metric-value mono" id="floor-A">1</span>
+                            </div>
+                            <div class="metric">
+                                <span class="metric-label">Direction</span>
+                                <span class="metric-value" id="dir-A">IDLE</span>
+                            </div>
+                            <div class="metric">
+                                <span class="metric-label">Doors</span>
+                                <span class="metric-value" id="doors-A">CLOSED</span>
+                            </div>
+                        </div>
+
+                        <div class="capacity-block">
+                            <div class="capacity-row">
+                                <span class="metric-label">Passengers</span>
+                                <span class="mono capacity-text" id="cap-text-A">0 / 8</span>
+                            </div>
+                            <div class="capacity-bar" role="progressbar" aria-valuemin="0" aria-valuemax="8" aria-valuenow="0" id="cap-bar-wrap-A">
+                                <div class="capacity-fill fill-a" id="cap-fill-A" style="width: 0%"></div>
+                            </div>
+                        </div>
+
+                        <div class="dest-row">
+                            <span class="metric-label">Stops:</span>
+                            <div class="dest-chips" id="stops-A">
+                                <span class="chip-empty">None</span>
+                            </div>
+                        </div>
+
+                        <div class="card-actions">
+                            <button type="button" class="mini-btn" data-action="enter" data-elevator="A" id="pax-add-A" title="Board 1 passenger">+1 Pax</button>
+                            <button type="button" class="mini-btn" data-action="exit" data-elevator="A" id="pax-rem-A" title="Exit 1 passenger">−1 Pax</button>
+                            <button type="button" class="mini-btn" data-action="door" data-elevator="A" id="door-toggle-A">Open Door</button>
+                            <button type="button" class="mini-btn mini-btn-warn" data-action="maint" data-elevator="A" id="maint-toggle-A">Maint.</button>
+                        </div>
+                    </article>
+
+                    <article class="status-card card-b" id="status-card-B">
+                        <div class="status-card-head">
+                            <div class="card-title-group">
+                                <span class="elevator-monogram mono-b">B</span>
+                                <h3>Elevator B</h3>
+                            </div>
+                            <span class="state-badge badge-available" id="badge-B">AVAILABLE</span>
+                        </div>
+
+                        <div class="metrics-grid">
+                            <div class="metric">
+                                <span class="metric-label">Floor</span>
+                                <span class="metric-value mono" id="floor-B">5</span>
+                            </div>
+                            <div class="metric">
+                                <span class="metric-label">Direction</span>
+                                <span class="metric-value" id="dir-B">IDLE</span>
+                            </div>
+                            <div class="metric">
+                                <span class="metric-label">Doors</span>
+                                <span class="metric-value" id="doors-B">CLOSED</span>
+                            </div>
+                        </div>
+
+                        <div class="capacity-block">
+                            <div class="capacity-row">
+                                <span class="metric-label">Passengers</span>
+                                <span class="mono capacity-text" id="cap-text-B">0 / 8</span>
+                            </div>
+                            <div class="capacity-bar" role="progressbar" aria-valuemin="0" aria-valuemax="8" aria-valuenow="0" id="cap-bar-wrap-B">
+                                <div class="capacity-fill fill-b" id="cap-fill-B" style="width: 0%"></div>
+                            </div>
+                        </div>
+
+                        <div class="dest-row">
+                            <span class="metric-label">Stops:</span>
+                            <div class="dest-chips" id="stops-B">
+                                <span class="chip-empty">None</span>
+                            </div>
+                        </div>
+
+                        <div class="card-actions">
+                            <button type="button" class="mini-btn" data-action="enter" data-elevator="B" id="pax-add-B" title="Board 1 passenger">+1 Pax</button>
+                            <button type="button" class="mini-btn" data-action="exit" data-elevator="B" id="pax-rem-B" title="Exit 1 passenger">−1 Pax</button>
+                            <button type="button" class="mini-btn" data-action="door" data-elevator="B" id="door-toggle-B">Open Door</button>
+                            <button type="button" class="mini-btn mini-btn-warn" data-action="maint" data-elevator="B" id="maint-toggle-B">Maint.</button>
+                        </div>
+                    </article>
+                </section>
+
+                <!-- Cabin Destination Controls -->
+                <section class="panel cabin-panel" aria-label="Elevator cabin destination controls">
+                    <div class="panel-header compact">
+                        <div>
+                            <h2>Cabin Destination Panel</h2>
+                            <p class="panel-meta">Select an elevator and press a floor button inside the cab</p>
+                        </div>
+                        <div class="segmented" role="tablist" aria-label="Select elevator">
+                            <button type="button" role="tab" aria-selected="true" class="seg-btn active-a" data-select="A" id="select-elev-A">Elevator A</button>
+                            <button type="button" role="tab" aria-selected="false" class="seg-btn" data-select="B" id="select-elev-B">Elevator B</button>
+                        </div>
+                    </div>
+
+                    <div class="cabin-body">
+                        <div class="dest-pad" id="dest-pad" aria-label="Destination floor buttons">
+                            <button type="button" class="pad-btn" data-dest="1" id="dest-btn-1">1</button>
+                            <button type="button" class="pad-btn" data-dest="2" id="dest-btn-2">2</button>
+                            <button type="button" class="pad-btn" data-dest="3" id="dest-btn-3">3</button>
+                            <button type="button" class="pad-btn" data-dest="4" id="dest-btn-4">4</button>
+                            <button type="button" class="pad-btn" data-dest="5" id="dest-btn-5">5</button>
+                        </div>
+
+                        <div class="cabin-pax-control">
+                            <label for="dest-passengers">Boarding with trip:</label>
+                            <div class="stepper">
+                                <button type="button" id="dest-pax-dec" aria-label="Decrease boarding passengers">−</button>
+                                <input type="number" id="dest-passengers" min="0" max="10" value="0" readonly aria-label="Passengers boarding on destination">
+                                <button type="button" id="dest-pax-inc" aria-label="Increase boarding passengers">+</button>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Pending Request Queue -->
+                <section class="panel queue-panel" aria-label="Pending requests queue">
+                    <div class="panel-header compact">
+                        <h2>Request Queue</h2>
+                        <div class="queue-stats">
+                            <span class="stat-pill"><strong id="pending-count">0</strong> Active</span>
+                            <span class="stat-pill stat-done"><strong id="completed-count">0</strong> Served</span>
+                        </div>
+                    </div>
+                    <div class="queue-list" id="queue-list">
+                        <p class="empty-state">No pending floor requests. All elevators are standing by.</p>
+                    </div>
+                </section>
+
+                <!-- Activity Log -->
+                <section class="panel log-panel" aria-label="Activity log">
+                    <div class="panel-header compact">
+                        <h2>Activity Log</h2>
+                        <span class="panel-meta">Live events from backend</span>
+                    </div>
+                    <div class="log-list" id="log-list" role="log" aria-live="polite"></div>
+                </section>
+            </div>
+        </main>
+    </div>
+
+    <!-- Floating feedback toast -->
+    <div class="toast-container" id="toast-container" aria-live="assertive"></div>
+
+    <script src="script.js"></script>
+</body>
+</html>
