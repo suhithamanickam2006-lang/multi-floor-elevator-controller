@@ -69,26 +69,39 @@ multi-floor-elevator-controller/
 ## How to Run
 
 ### Prerequisites
-- Java 21+
-- Maven 3.9+
+- Java 21+ (`java -version` to verify)
+- Maven is **optional** — the project includes the Maven Wrapper (`mvnw` / `mvnw.cmd`).
 
 ### Run Tests
 ```bash
 cd multi-floor-elevator-controller
-mvn test
+# Windows (PowerShell / CMD)
+.\mvnw.cmd test
+
+# macOS / Linux
+./mvnw test
 ```
 
 ### Start the Application
 ```bash
 cd multi-floor-elevator-controller
-mvn spring-boot:run
+# Windows (PowerShell / CMD)
+.\mvnw.cmd spring-boot:run
+
+# macOS / Linux
+./mvnw spring-boot:run
 ```
 
 Then open **http://localhost:8080** in your browser.
 
 ### Package Executable JAR (optional)
 ```bash
-mvn clean package
+# Windows
+.\mvnw.cmd clean package
+java -jar target/multi-floor-elevator-controller-1.0.0.jar
+
+# macOS / Linux
+./mvnw clean package
 java -jar target/multi-floor-elevator-controller-1.0.0.jar
 ```
 
